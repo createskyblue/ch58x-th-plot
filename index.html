@@ -892,20 +892,26 @@
 <p class="fine">防骗提醒：激活码和固件均不收费。任何以本项目名义向你收取激活码或固件费用的渠道都不是官方渠道，请勿付款，并通过本页公布的邮箱或 QQ 群核实，以免受骗。</p>
 </div>
 <div>
-<h3>最新固件</h3>
-<p class="fine" id="firmware-meta">正在读取固件信息…</p>
+<h3>下载固件</h3>
+<p class="fine">请先确认屏幕型号。刷错型号会导致屏幕无法正常显示。</p>
+<div class="firmware-updates">
 <p class="fine">本次更新</p>
 <ul class="fine">
-<li>历史导出统一格式，兼容不同数据密度</li>
-<li>日期分隔虚线可开关，支持设定每周第一天</li>
-<li>15 天档位改为 14 天；默认显示露点</li>
-<li>设置拨动即生效，屏幕立即刷新</li>
-<li>壁纸切槽自动跳过空白页，全空白时回到温湿度页</li>
-<li>内置展示页压缩存放，默认开启且可关闭</li>
-<li>手机端设置页去掉逐栏分割线</li>
+<li>固件按 SSD1619A / UC8176 屏幕型号分别发布，下载前必须选择型号</li>
+<li>修复获取壁纸预览后切换界面可能出现的花屏问题</li>
+<li>调整画面缓存使用方式，避免壁纸预览与历史图表叠加</li>
 </ul>
-<p class="fine">连接设备后如果编译时间与本站固件不一致，页面会提示可升级。</p>
-<a class="primary" download="" href="firmware/CH584F_EPD_tempHumPlot.hex" id="firmware-download">下载最新固件</a>
+</div>
+<div class="firmware-picker">
+<label class="fine" for="firmware-panel">屏幕型号</label>
+<select id="firmware-panel" aria-label="选择屏幕型号">
+<option value="">请选择屏幕型号</option>
+<option value="ssd1619a">SSD1619A 屏幕</option>
+<option value="uc8176">UC8176 屏幕</option>
+</select>
+<p class="fine" id="firmware-meta">正在读取固件信息…</p>
+<a class="primary" download="" href="#" id="firmware-download" aria-disabled="true" title="请先选择型号">获取固件</a>
+</div>
 </div>
 </div>
 <div class="about-links">
@@ -1245,35 +1251,97 @@ class HistoryReceiver {
 const element = id => document.getElementById(id);
 const status = (text, scope = '') => { element('status').dataset.scope = scope; element('status').textContent = text; };
 let firmwareInfo = null;
+function firmwarePanels() {
+    if (!firmwareInfo) return [];
+    if (Array.isArray(firmwareInfo.panels)) return firmwareInfo.panels;
+    if (firmwareInfo.file && firmwareInfo.buildStamp) {
+        return [{id: 'default', label: '默认固件', file: firmwareInfo.file,
+            buildStamp: firmwareInfo.buildStamp, size: firmwareInfo.size, sha256: firmwareInfo.sha256}];
+    }
+    return [];
+}
+function selectedFirmwarePanel() {
+    const select = element('firmware-panel');
+    const id = select ? select.value : '';
+    const panel = firmwarePanels().find(item => item.id === id);
+    return panel && panel.file ? panel : null;
+}
+function updateFirmwareSelection() {
+    const link = element('firmware-download');
+    const meta = element('firmware-meta');
+    const panel = selectedFirmwarePanel();
+    if (!panel) {
+        link.setAttribute('aria-disabled', 'true');
+        link.removeAttribute('download');
+        link.href = '#';
+        link.textContent = '获取固件';
+        link.title = '请先选择型号';
+        meta.textContent = '选择屏幕型号后可查看固件编译时间与 SHA256。';
+        return;
+    }
+    const label = panel.label || panel.id;
+    link.href = panel.file;
+    link.download = panel.file.split('/').pop();
+    link.removeAttribute('aria-disabled');
+    link.textContent = '获取固件';
+    link.title = '下载 ' + label + ' 固件';
+    meta.textContent = '已选择 ' + label + ' · 编译于 ' + panel.buildStamp +
+        (panel.size ? ' · ' + Math.round(panel.size / 1024) + ' KB' : '') +
+        (panel.sha256 ? ' · SHA256 ' + panel.sha256.slice(0, 12) + '…' : '');
+}
 async function loadFirmwareInfo() {
     try {
         const response = await fetch('firmware.json', {cache: 'no-store'});
         if (!response.ok) throw new Error('HTTP ' + response.status);
         const info = await response.json();
-        if (!info || !info.file || !info.buildStamp) throw new Error('固件清单格式错误');
+        if (!info || (!Array.isArray(info.panels) && !(info.file && info.buildStamp))) {
+            throw new Error('固件清单格式错误');
+        }
         firmwareInfo = info;
-        element('firmware-download').href = info.file;
-        element('firmware-meta').textContent = '编译于 ' + info.buildStamp +
-            (info.size ? ' · ' + Math.round(info.size / 1024) + ' KB' : '') +
-            (info.sha256 ? ' · SHA256 ' + info.sha256.slice(0, 12) + '…' : '');
+        const select = element('firmware-panel');
+        const panels = firmwarePanels();
+        if (select && panels.length) {
+            select.textContent = '';
+            const prompt = document.createElement('option');
+            prompt.value = ''; prompt.textContent = '请选择屏幕型号'; select.appendChild(prompt);
+            panels.forEach(panel => {
+                const option = document.createElement('option');
+                option.value = panel.id;
+                option.textContent = panel.label || panel.id;
+                select.appendChild(option);
+            });
+            select.value = '';
+            select.addEventListener('change', updateFirmwareSelection);
+        }
+        const link = element('firmware-download');
+        link.addEventListener('click', event => {
+            if (link.getAttribute('aria-disabled') === 'true') event.preventDefault();
+        });
+        updateFirmwareSelection();
         checkFirmwareVersion(element('build-stamp').textContent);
     } catch (error) {
+        const link = element('firmware-download');
+        link.setAttribute('aria-disabled', 'true');
+        link.removeAttribute('download');
+        link.href = '#';
+        link.textContent = '固件信息不可用';
         element('firmware-meta').textContent = '未能读取 firmware.json，请确认静态部署包含固件文件。';
     }
 }
 function checkFirmwareVersion(deviceStamp) {
     const banner = element('firmware-update');
-    if (!rx || !firmwareInfo || !firmwareInfo.buildStamp) { banner.hidden = true; return; }
-    const latest = firmwareInfo.buildStamp;
+    const stamps = firmwarePanels().map(panel => panel.buildStamp).filter(Boolean);
+    if (!rx || !stamps.length) { banner.hidden = true; return; }
     if (!deviceStamp || deviceStamp === '—' || deviceStamp === '固件未上报' ||
         deviceStamp === '编译时间格式错误') {
-        banner.textContent = '设备没有上报固件编译时间，无法判断版本；如有需要，可在下方“关于”卡片下载最新固件。';
+        banner.textContent = '设备没有上报固件编译时间，无法判断版本；如需升级，请在下方“关于”卡片先选择屏幕型号。';
         banner.hidden = false;
         return;
     }
-    if (deviceStamp !== latest) {
-        banner.textContent = '设备固件 ' + deviceStamp + '，本站最新 ' + latest +
-            '，版本不一致，可在下方“关于”卡片下载最新固件升级。';
+    if (!stamps.includes(deviceStamp)) {
+        banner.textContent = '设备固件 ' + deviceStamp + '，本站发布 ' +
+            (firmwareInfo.releaseDate || stamps[stamps.length - 1]) +
+            '，版本不一致，请在“关于”卡片选择屏幕型号后下载。';
         banner.hidden = false;
     } else {
         banner.hidden = true;

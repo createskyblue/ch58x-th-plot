@@ -1,7 +1,24 @@
 {
-  "file": "firmware/CH584F_EPD_tempHumPlot.hex",
-  "buildStamp": "2026-11-15 16:34:20",
-  "rawBuildStamp": "Nov 15 2026 16:34:20",
-  "size": 596308,
-  "sha256": "a782c5af6811b24c9c0c4799ada24ebc19b5c7e33d73e4bedfe5bff16f69e205"
+  "releaseDate": "2026-11-29",
+  "panelSelectRequired": true,
+  "panels": [
+    {
+      "id": "ssd1619a",
+      "label": "SSD1619A 屏幕",
+      "file": "firmware/SSD1619A_firmware.hex",
+      "buildStamp": "2026-11-29 12:59:25",
+      "rawBuildStamp": "Nov 29 2026 12:59:25",
+      "size": 596623,
+      "sha256": "8b7d525115da56d0b2ec9ac361d9251f4c4fe63900281b7d122cbf7f4b10a1a7"
+    },
+    {
+      "id": "uc8176",
+      "label": "UC8176 屏幕",
+      "file": "firmware/UC8176_firmware.hex",
+      "buildStamp": "2026-11-29 13:00:14",
+      "rawBuildStamp": "Nov 29 2026 13:00:14",
+      "size": 593391,
+      "sha256": "db06543f8aa3d05eca48014f5b96f1430097abf59c768197184c39a334b0dc28"
+    }
+  ]
 }

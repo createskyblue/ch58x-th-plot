@@ -4,35 +4,97 @@ import {TYPES, encodeFrame, FrameParser, HistoryReceiver, formatBuildStamp, writ
 const element = id => document.getElementById(id);
 const status = (text, scope = '') => { element('status').dataset.scope = scope; element('status').textContent = text; };
 let firmwareInfo = null;
+function firmwarePanels() {
+    if (!firmwareInfo) return [];
+    if (Array.isArray(firmwareInfo.panels)) return firmwareInfo.panels;
+    if (firmwareInfo.file && firmwareInfo.buildStamp) {
+        return [{id: 'default', label: '默认固件', file: firmwareInfo.file,
+            buildStamp: firmwareInfo.buildStamp, size: firmwareInfo.size, sha256: firmwareInfo.sha256}];
+    }
+    return [];
+}
+function selectedFirmwarePanel() {
+    const select = element('firmware-panel');
+    const id = select ? select.value : '';
+    const panel = firmwarePanels().find(item => item.id === id);
+    return panel && panel.file ? panel : null;
+}
+function updateFirmwareSelection() {
+    const link = element('firmware-download');
+    const meta = element('firmware-meta');
+    const panel = selectedFirmwarePanel();
+    if (!panel) {
+        link.setAttribute('aria-disabled', 'true');
+        link.removeAttribute('download');
+        link.href = '#';
+        link.textContent = '获取固件';
+        link.title = '请先选择型号';
+        meta.textContent = '选择屏幕型号后可查看固件编译时间与 SHA256。';
+        return;
+    }
+    const label = panel.label || panel.id;
+    link.href = panel.file;
+    link.download = panel.file.split('/').pop();
+    link.removeAttribute('aria-disabled');
+    link.textContent = '获取固件';
+    link.title = '下载 ' + label + ' 固件';
+    meta.textContent = '已选择 ' + label + ' · 编译于 ' + panel.buildStamp +
+        (panel.size ? ' · ' + Math.round(panel.size / 1024) + ' KB' : '') +
+        (panel.sha256 ? ' · SHA256 ' + panel.sha256.slice(0, 12) + '…' : '');
+}
 async function loadFirmwareInfo() {
     try {
         const response = await fetch('firmware.json', {cache: 'no-store'});
         if (!response.ok) throw new Error('HTTP ' + response.status);
         const info = await response.json();
-        if (!info || !info.file || !info.buildStamp) throw new Error('固件清单格式错误');
+        if (!info || (!Array.isArray(info.panels) && !(info.file && info.buildStamp))) {
+            throw new Error('固件清单格式错误');
+        }
         firmwareInfo = info;
-        element('firmware-download').href = info.file;
-        element('firmware-meta').textContent = '编译于 ' + info.buildStamp +
-            (info.size ? ' · ' + Math.round(info.size / 1024) + ' KB' : '') +
-            (info.sha256 ? ' · SHA256 ' + info.sha256.slice(0, 12) + '…' : '');
+        const select = element('firmware-panel');
+        const panels = firmwarePanels();
+        if (select && panels.length) {
+            select.textContent = '';
+            const prompt = document.createElement('option');
+            prompt.value = ''; prompt.textContent = '请选择屏幕型号'; select.appendChild(prompt);
+            panels.forEach(panel => {
+                const option = document.createElement('option');
+                option.value = panel.id;
+                option.textContent = panel.label || panel.id;
+                select.appendChild(option);
+            });
+            select.value = '';
+            select.addEventListener('change', updateFirmwareSelection);
+        }
+        const link = element('firmware-download');
+        link.addEventListener('click', event => {
+            if (link.getAttribute('aria-disabled') === 'true') event.preventDefault();
+        });
+        updateFirmwareSelection();
         checkFirmwareVersion(element('build-stamp').textContent);
     } catch (error) {
+        const link = element('firmware-download');
+        link.setAttribute('aria-disabled', 'true');
+        link.removeAttribute('download');
+        link.href = '#';
+        link.textContent = '固件信息不可用';
         element('firmware-meta').textContent = '未能读取 firmware.json，请确认静态部署包含固件文件。';
     }
 }
 function checkFirmwareVersion(deviceStamp) {
     const banner = element('firmware-update');
-    if (!rx || !firmwareInfo || !firmwareInfo.buildStamp) { banner.hidden = true; return; }
-    const latest = firmwareInfo.buildStamp;
+    const stamps = firmwarePanels().map(panel => panel.buildStamp).filter(Boolean);
+    if (!rx || !stamps.length) { banner.hidden = true; return; }
     if (!deviceStamp || deviceStamp === '—' || deviceStamp === '固件未上报' ||
         deviceStamp === '编译时间格式错误') {
-        banner.textContent = '设备没有上报固件编译时间，无法判断版本；如有需要，可在下方“关于”卡片下载最新固件。';
+        banner.textContent = '设备没有上报固件编译时间，无法判断版本；如需升级，请在下方“关于”卡片先选择屏幕型号。';
         banner.hidden = false;
         return;
     }
-    if (deviceStamp !== latest) {
-        banner.textContent = '设备固件 ' + deviceStamp + '，本站最新 ' + latest +
-            '，版本不一致，可在下方“关于”卡片下载最新固件升级。';
+    if (!stamps.includes(deviceStamp)) {
+        banner.textContent = '设备固件 ' + deviceStamp + '，本站发布 ' +
+            (firmwareInfo.releaseDate || stamps[stamps.length - 1]) +
+            '，版本不一致，请在“关于”卡片选择屏幕型号后下载。';
         banner.hidden = false;
     } else {
         banner.hidden = true;

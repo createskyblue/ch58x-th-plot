@@ -1460,15 +1460,60 @@ progress::-moz-progress-bar{
 .about-card .about-qq strong{
   color:var(--ink);
   font-weight:650}
+.firmware-updates{
+  margin:12px 0 16px}
+.firmware-updates p{
+  margin:0 0 6px}
+.firmware-updates ul{
+  margin:0;
+  padding-left:20px}
+.firmware-picker{
+  display:grid;
+  grid-template-columns:1fr;
+  gap:8px;
+  max-width:320px;
+  margin-top:12px}
+.firmware-picker label{
+  font-size:13px;
+  font-weight:600;
+  color:#4c5565}
+.firmware-picker #firmware-meta{
+  margin:0;
+  line-height:1.5}
+.firmware-picker select{
+  width:100%;
+  box-sizing:border-box;
+  font-size:13px;
+  min-height:39px;
+  border:1px solid #dce2ec;
+  padding:9px 11px;
+  border-radius:7px;
+  color:#596579;
+  background:#fff}
 #firmware-download{
   display:inline-flex;
-  border:1px solid #dce3ee;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  width:100%;
+  border:1px solid var(--accent);
+  background:var(--accent);
+  color:#fff;
   padding:10px 13px;
-  min-height:37px;
+  min-height:39px;
   border-radius:7px;
   font-size:13px;
-  color:var(--accent);
-  margin-top:12px}
+  text-align:center;
+  box-shadow:0 3px 8px #4562d915}
+#firmware-download:hover:not([aria-disabled="true"]){
+  background:#354fc2;
+  border-color:#354fc2}
+#firmware-download[aria-disabled="true"]{
+  background:#f7f8fa;
+  border-color:var(--line);
+  color:#7b8493;
+  box-shadow:none;
+  cursor:not-allowed}
 .about-links{
   margin-top:28px;
   border-top:1px solid var(--line);
